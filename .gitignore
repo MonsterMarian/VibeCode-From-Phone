@@ -1,0 +1,22 @@
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Nativní build
+app/android/local.properties
+app/android/.gradle/
+app/android/build/
+app/android/app/build/
+app/android/capacitor-cordova-android-plugins/
+*.apk
+*.aab
+
+# Podpisový klíč a hesla k němu do gitu nepatří
+*.jks
+*.keystore
+keystore.properties
+
+.DS_Store
+Thumbs.db

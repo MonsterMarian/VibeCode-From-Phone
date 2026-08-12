@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+/*
+ * Appka je tmavá napevno. Kouká se na ni ve tmě u zavřeného notebooku
+ * a přepínač témat by tu byl jen na parádu.
+ */
+@theme {
+  --color-bg: oklch(0.145 0.004 285);
+  --color-card: oklch(0.196 0.005 285);
+  --color-card-2: oklch(0.235 0.006 285);
+  --color-line: oklch(1 0 0 / 11%);
+  --color-fg: oklch(0.985 0 0);
+  --color-dim: oklch(0.7 0.014 286);
+  --color-faint: oklch(0.55 0.014 286);
+
+  --color-on: oklch(0.76 0.15 163);
+  --color-on-soft: oklch(0.3 0.06 165);
+  --color-warn: oklch(0.79 0.15 68);
+  --color-bad: oklch(0.7 0.19 22);
+
+  --color-claude: oklch(0.72 0.14 45);
+  --color-antigravity: oklch(0.7 0.14 255);
+}
+
+html {
+  background: var(--color-bg);
+  color: var(--color-fg);
+  /* Ať se stránka nehoupe, když se objeví svislý posuvník. */
+  scrollbar-gutter: stable;
+}
+
+body {
+  /* Capacitor vstřikuje safe-area proměnné na Androidu 15+ edge-to-edge. */
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  overscroll-behavior-y: none;
+}
+
+/* Vlastní posuvník, ať v tmavém nesvítí. */
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-thumb {
+  background: oklch(1 0 0 / 14%);
+  border-radius: 3px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.dot-live {
+  animation: pulse-dot 1.6s ease-in-out infinite;
+}

@@ -1,0 +1,18 @@
+{
+  "name": "Amphetamine Remote",
+  "short_name": "Amphetamine",
+  "description": "Ovládání Claude a Antigravity na počítači z telefonu.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#09090B",
+  "theme_color": "#09090B",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
