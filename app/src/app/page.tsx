@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAgent } from "@/lib/use-agent";
+import { applyPendingUpdate, checkForUpdate, markBootSucceeded } from "@/lib/live-update";
 import { ConnectScreen } from "@/components/connect-screen";
 import { Overview } from "@/components/overview";
 import { AgentChat } from "@/components/agent-chat";
@@ -21,6 +22,16 @@ const TABS: { key: Tab; label: string }[] = [
 export default function Page() {
   const agent = useAgent();
   const [tab, setTab] = useState<Tab>("prehled");
+
+  useEffect(() => {
+    markBootSucceeded();
+    void applyPendingUpdate().then((res) => {
+      if (res.error) console.error("OTA nasazení selhalo:", res.error);
+    });
+    setTimeout(() => {
+      void checkForUpdate();
+    }, 5000);
+  }, []);
 
   // Než se přečte localStorage, nic se nekreslí — jinak by na chvíli
   // probliklo párování i tomu, kdo je dávno připojený.

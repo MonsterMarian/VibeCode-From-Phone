@@ -7,13 +7,15 @@
     "dev": "next dev -p 3000",
     "build": "next build",
     "type-check": "tsc --noEmit",
-    "android:sync": "npm run build && cap sync android",
-    "android:apk": "npm run android:sync && cd android && gradlew.bat assembleRelease"
+    "ota:bundle": "node scripts/release.mjs",
+    "android:sync": "cap sync android",
+    "android:apk": "npm run ota:bundle && npm run android:sync && cd android && set JAVA_HOME=C:\\Android\\jdk\\jdk-21.0.12+8&& set ANDROID_HOME=C:\\Android\\sdk&& gradlew.bat assembleRelease --no-daemon"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.0",
     "@capacitor/app": "^8.1.1",
     "@capacitor/core": "^8.5.0",
+    "@capacitor/filesystem": "^8.1.2",
     "@capacitor/splash-screen": "^8.0.2",
     "@capacitor/status-bar": "^8.0.3",
     "next": "^15.1.0",

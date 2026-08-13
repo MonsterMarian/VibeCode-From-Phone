@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { AgentStatus } from "@/lib/types";
 import type { AgentClient } from "@/lib/agent-client";
 import { Banner, Button, Card } from "./ui";
+import { UpdateSection } from "./update-section";
 
 const PERMISSION_MODES = [
   { value: "acceptEdits", label: "Smí upravovat soubory", hint: "Ostatní příkazy se zeptají" },
@@ -178,6 +179,8 @@ export function Settings({
           Odpojit a zapomenout token
         </Button>
       </Card>
+
+      <UpdateSection />
     </div>
   );
 }
