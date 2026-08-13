@@ -9,7 +9,8 @@
     "type-check": "tsc --noEmit",
     "ota:bundle": "node scripts/release.mjs",
     "android:sync": "cap sync android",
-    "android:apk": "npm run ota:bundle && npm run android:sync && cd android && set JAVA_HOME=C:\\Android\\jdk\\jdk-21.0.12+8&& set ANDROID_HOME=C:\\Android\\sdk&& gradlew.bat assembleRelease --no-daemon"
+    "android:apk": "npm run ota:bundle && npm run android:sync && cd android && set JAVA_HOME=C:\\Android\\jdk\\jdk-21.0.12+8&& set ANDROID_HOME=C:\\Android\\sdk&& gradlew.bat assembleRelease --no-daemon && cd .. && npm run android:sign",
+    "android:sign": "node scripts/sign-apk.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.0",
