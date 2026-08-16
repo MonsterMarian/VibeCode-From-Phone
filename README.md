@@ -39,6 +39,25 @@ i historii s IDE. Proto se ovládá textem a ne screenshoty.
 
 ## Instalace
 
+### Jedním spuštěním
+
+```powershell
+.\setup.ps1
+```
+
+Ověří Node.js, sestaví appku (jen když je build starý), řekne, které z CLI
+chybí, a nastartuje agenta. Na konci je odkaz s tokenem a QR kód — telefonem
+naskenovat a je spárováno. Druhý běh je hotový za pár sekund, protože build
+přeskočí.
+
+Přepínače: `-Rebuild` (sestavit vždy), `-SkipBuild`, `-NoStart`.
+
+Skript **nesahá na bezpečnostní nastavení Windows** — `InactivityTimeoutSecs`
+zůstává, jak je, viz výš. Node.js za tebe taky neinstaluje; když chybí, řekne to
+a skončí.
+
+Kroky ručně, kdyby bylo potřeba:
+
 ### 1. Agent
 
 ```bash

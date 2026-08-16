@@ -8,6 +8,7 @@ import { loadConfig, listAddresses, WEB_DIR } from "./config.js";
 import { WinHost } from "./winhost.js";
 import { createAgentServer } from "./server.js";
 import { power } from "./power.js";
+import { renderQr } from "./qr.js";
 import { existsSync } from "node:fs";
 
 const config = loadConfig();
@@ -59,6 +60,19 @@ server.listen(config.port, "0.0.0.0", () => {
     if (!addrs.some((a) => a.tailscale)) {
       console.log("");
       console.log("  Mimo wifi to zatím nepojede — na to je potřeba Tailscale.");
+    }
+
+    /* QR na první adresu v pořadí (Tailscale první, jinak wifi). Token má
+       43 náhodných znaků a opisovat ho do telefonu je trest - tohle je ta
+       jediná věc, kterou uživatel po spuštění opravdu potřebuje. */
+    const primary = `http://${addrs[0].address}:${config.port}/#t=${config.token}`;
+    try {
+      console.log("");
+      console.log("  Naskenuj telefonem:");
+      console.log("");
+      console.log(renderQr(primary));
+    } catch (e) {
+      console.log(`  (QR kód se nepovedlo vykreslit: ${e.message})`);
     }
   }
 

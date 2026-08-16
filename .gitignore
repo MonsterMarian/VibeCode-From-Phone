@@ -4,6 +4,9 @@ out/
 *.tsbuildinfo
 next-env.d.ts
 
+# Značka posledního buildu, kterou si vede setup.ps1
+app/.setup-build-stamp
+
 # Nativní build
 app/android/local.properties
 app/android/.gradle/
