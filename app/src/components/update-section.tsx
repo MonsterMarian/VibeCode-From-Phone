@@ -8,7 +8,6 @@ import {
   DEFAULT_UPDATE_URL,
   getUpdateUrl,
   pendingBundleVersion,
-  revertToBundled,
   setUpdateUrl,
 } from "@/lib/live-update";
 import { isNative } from "@/lib/native";
@@ -111,21 +110,6 @@ export function UpdateSection() {
         <p className={`text-[13px] ${message.type === "bad" ? "text-bad" : message.type === "win" ? "text-on" : "text-fg"}`}>
           {message.text}
         </p>
-      )}
-
-      {(current || pending) && (
-        <button
-          type="button"
-          onClick={async () => {
-            await revertToBundled();
-            setCurrent(null);
-            setPending(null);
-            setMessage({ text: "Zpět na verzi z APK. Restartuj appku.", type: "info" });
-          }}
-          className="mt-3 block text-xs text-dim hover:text-fg"
-        >
-          Vrátit se k verzi z APK
-        </button>
       )}
     </Card>
   );
