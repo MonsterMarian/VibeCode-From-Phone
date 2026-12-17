@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useAgent } from "@/lib/use-agent";
-import { applyPendingUpdate, checkForUpdate, markBootSucceeded } from "@/lib/live-update";
+import { markBootSucceeded, startAutoUpdate } from "@/lib/live-update";
 import { ConnectScreen } from "@/components/connect-screen";
 import { Overview } from "@/components/overview";
 import { AgentChat } from "@/components/agent-chat";
@@ -25,12 +25,7 @@ export default function Page() {
 
   useEffect(() => {
     markBootSucceeded();
-    void applyPendingUpdate().then((res) => {
-      if (res.error) console.error("OTA nasazení selhalo:", res.error);
-    });
-    setTimeout(() => {
-      void checkForUpdate();
-    }, 5000);
+    return startAutoUpdate();
   }, []);
 
   // Než se přečte localStorage, nic se nekreslí — jinak by na chvíli

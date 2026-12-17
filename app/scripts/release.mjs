@@ -42,12 +42,15 @@ async function walk(dir, base = dir) {
   return out;
 }
 
+// Text jde do balíku jako text, zbytek jako base64, jinak by se obrázky a písma cestou rozbily.
 const files = [];
 let bytes = 0;
 for (const rel of await walk(SRC)) {
-  const content = await readFile(path.join(SRC, rel), "utf8");
-  bytes += Buffer.byteLength(content);
-  files.push({ path: rel, content });
+  const buffer = await readFile(path.join(SRC, rel));
+  bytes += buffer.length;
+  const text = buffer.toString("utf8");
+  if (Buffer.from(text, "utf8").equals(buffer)) files.push({ path: rel, content: text });
+  else files.push({ path: rel, content: buffer.toString("base64"), encoding: "base64" });
 }
 
 if (!files.some((f) => f.path === "index.html")) {
@@ -72,7 +75,7 @@ await writeFile(path.join(DEST, bundleName), JSON.stringify(files));
 // čerstvosti), ale balík leží na raw. Relativní jméno by se skládalo vůči
 // adrese manifestu a ukázalo by do prázdna.
 // Důležité: bundleUrl směřuje do `main/app/ota/` pokud je `app` ve složce
-const bundleUrl = `https://raw.githubusercontent.com/MonsterMarian/Amphetamine/main/app/ota/${bundleName}`;
+const bundleUrl = `https://raw.githubusercontent.com/MonsterMarian/VibeCode-From-Phone/main/app/ota/${bundleName}`;
 await writeFile(
   path.join(DEST, "latest.json"),
   JSON.stringify({ version, bundle: bundleUrl, notes: "" }, null, 2),

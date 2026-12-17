@@ -23,11 +23,15 @@ const URL_KEY = "amphetamine:ota:url";
 const CURRENT_KEY = "amphetamine:ota:current";
 const PENDING_KEY = "amphetamine:ota:pending";
 const BOOTING_KEY = "amphetamine:ota:booting";
+/** Balík, který appku nespustil. Znovu se nestahuje, čeká se na novější. */
+const BAD_KEY = "amphetamine:ota:bad";
 
-/** Soubory balíku: cesta -> obsah. Bundle je čistě textový (js, css, html). */
+/** Soubory balíku: cesta -> obsah. */
 export interface BundleFile {
   path: string;
   content: string;
+  /** Obrázky a písma. Jako text by se cestou rozbily. */
+  encoding?: "base64";
 }
 
 export interface UpdateManifest {
@@ -67,10 +71,10 @@ function write(key: string, value: string | null): void {
  * dotazů), zkusí se raw jako záložní cesta - pomalejší, ale funguje.
  */
 export const DEFAULT_UPDATE_URL =
-  "https://api.github.com/repos/MonsterMarian/Amphetamine/contents/app/ota/latest.json?ref=main";
+  "https://api.github.com/repos/MonsterMarian/VibeCode-From-Phone/contents/app/ota/latest.json?ref=main";
 
 const FALLBACK_UPDATE_URL =
-  "https://raw.githubusercontent.com/MonsterMarian/Amphetamine/main/app/ota/latest.json";
+  "https://raw.githubusercontent.com/MonsterMarian/VibeCode-From-Phone/main/app/ota/latest.json";
 
 export function getUpdateUrl(): string {
   return read(URL_KEY) ?? DEFAULT_UPDATE_URL;
@@ -92,6 +96,15 @@ export function setUpdateUrl(url: string): void {
  */
 export function currentBundleVersion(): string | null {
   return read(CURRENT_KEY) ?? process.env.NEXT_PUBLIC_BUNDLE_VERSION ?? null;
+}
+
+/**
+ * Je balík `version` starší než `than`? Verze jsou časy UTC
+ * `YYYY.MM.DD.HH.MM` s nulami (scripts/release.mjs), takže stačí porovnat text.
+ * Bez `than` (vývojový build bez verze) nic starší není.
+ */
+export function isOlderBundle(version: string, than: string | null | undefined): boolean {
+  return !!than && version < than;
 }
 
 export function pendingBundleVersion(): string | null {
@@ -116,13 +129,33 @@ export function pendingBundleVersion(): string | null {
  */
 
 /**
- * Appka naběhla, takže nasazený balík umí nastartovat.
+ * Záchranná brzda: běží v <head> dřív než appka, protože rozbitý balík by ji nespustil a telefon by zůstal
+ * u bílé obrazovky. Most `window.Capacitor` vstřikuje WebView, takže je k dispozici i tehdy.
  *
- * Značku hlídá krátký skript v `<head>` (viz `app/layout.tsx`): když ji do pár
- * vteřin nikdo nesmaže, znamená to bílou obrazovku a skript se vrátí k verzi
- * z APK. Hlídač musí být tam a ne tady - rozbitý balík tenhle soubor vůbec
- * nespustí.
+ * Když appka do deseti vteřin na očích nenaběhne, vrátí se verze z APK a rozbitý balík se už nestáhne.
+ * Počítají se jen vteřiny na očích: na pozadí Android stránku uspí i s časovači a zdravý balík by vypadal rozbitě.
+ * Soubory z APK jsou "public". setServerBasePath({path:""}) by servíroval kořen disku.
  */
+export const RESCUE_SCRIPT = `try{(function(){
+var bad=localStorage.getItem("${BOOTING_KEY}"),left=10;
+if(!bad)return;
+var timer=setInterval(function(){
+if(window.__mwBooted)return clearInterval(timer);
+if(document.hidden||--left>0)return;
+clearInterval(timer);
+var web=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.WebView;
+if(!web)return;
+localStorage.setItem("${BAD_KEY}",bad);
+localStorage.removeItem("${BOOTING_KEY}");
+localStorage.removeItem("${CURRENT_KEY}");
+localStorage.removeItem("${PENDING_KEY}");
+web.setServerAssetPath({path:"public"});
+web.persistServerBasePath();
+setTimeout(function(){location.reload()},400);
+},1000);
+})()}catch(e){}`;
+
+/** Appka naběhla, takže nasazený balík umí nastartovat a `RESCUE_SCRIPT` nemá co zachraňovat. */
 export function markBootSucceeded(): void {
   write(BOOTING_KEY, null);
   (window as unknown as { __mwBooted?: boolean }).__mwBooted = true;
@@ -171,6 +204,19 @@ async function bundleDir(version: string): Promise<string> {
   return uri.uri.replace(/^file:\/\//, "");
 }
 
+/** Smaže staré balíky, každý má megabajty. Volá se, až když appka prokazatelně běží z `keep`. */
+async function removeOldBundles(keep: string): Promise<void> {
+  try {
+    const { files } = await withTimeout(Filesystem.readdir({ path: "bundles", directory: Directory.Data }), "Filesystem.readdir");
+    for (const { name } of files) {
+      if (name === keep || name === pendingBundleVersion()) continue;
+      await Filesystem.rmdir({ path: `bundles/${name}`, directory: Directory.Data, recursive: true });
+    }
+  } catch (e) {
+    console.error("Úklid starých balíků selhal:", e);
+  }
+}
+
 export async function applyPendingUpdate(): Promise<ApplyResult> {
   // Celé v try: cokoli, co spadne mimo něj, skončí jako tlačítko, které
   // "nic nedělá" - žádná hláška, žádná změna, žádná stopa.
@@ -185,6 +231,14 @@ export async function applyPendingUpdate(): Promise<ApplyResult> {
     const target = pending ?? read(CURRENT_KEY);
     if (!target) return { applied: null };
 
+    // Nové APK nese novější web než dřív stažený balík - ten by ho hned po
+    // instalaci přebil a appka by spadla o verzi zpátky.
+    if (isOlderBundle(target, process.env.NEXT_PUBLIC_BUNDLE_VERSION)) {
+      write(CURRENT_KEY, null);
+      write(PENDING_KEY, null);
+      return { applied: null };
+    }
+
     const dir = await bundleDir(target);
 
     const active = await withTimeout(
@@ -198,6 +252,7 @@ export async function applyPendingUpdate(): Promise<ApplyResult> {
       write(CURRENT_KEY, target);
       write(PENDING_KEY, null);
       write(BOOTING_KEY, null);
+      await removeOldBundles(target);
       return { applied: null };
     }
 
@@ -273,7 +328,57 @@ export type UpdateCheck =
   | { kind: "downloaded"; version: string; notes?: string }
   | { kind: "failed"; message: string };
 
-/** Stáhne novější balík, pokud je. Nasadí se až při příštím startu. */
+const CHECK_EVERY_MS = 5 * 60_000;
+/** Kratší odchod je výběr souboru nebo skok do jiné appky, po něm uživatel pokračuje v rozdělané věci. */
+const AWAY_MS = 60_000;
+
+/**
+ * Plně automatické aktualizace.
+ *  - start: nasadí balík stažený minule, jinak zkontroluje a stáhne nový
+ *  - návrat do appky: znovu kontrola (appka v paměti žije dny, studený start je vzácný)
+ *  - aspoň minuta mimo appku: stažený balík se nasadí na pozadí, nebo nejpozději při návratu,
+ *    protože uspané appce časovač nedoběhne
+ * Vrací úklid posluchače.
+ */
+export function startAutoUpdate(): () => void {
+  if (!isNative()) return () => {};
+  let lastCheck = 0;
+  let hiddenAt = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const check = () => {
+    lastCheck = Date.now();
+    void checkForUpdate();
+  };
+  const applyWhenAway = () => {
+    if (!hiddenAt || Date.now() - hiddenAt < AWAY_MS || !pendingBundleVersion()) return false;
+    void applyPendingUpdate();
+    return true;
+  };
+  const onVisibility = () => {
+    clearTimeout(timer);
+    if (document.visibilityState === "hidden") {
+      hiddenAt = Date.now();
+      timer = setTimeout(applyWhenAway, AWAY_MS);
+      return;
+    }
+    const applying = applyWhenAway();
+    hiddenAt = 0;
+    if (!applying && Date.now() - lastCheck > CHECK_EVERY_MS) check();
+  };
+
+  void applyPendingUpdate().then((res) => {
+    if (res.applied) return; // WebView se překresluje, kontrola počká na nový start
+    if (res.error) console.error("Nasazení aktualizace selhalo:", res.error);
+    check();
+  });
+  document.addEventListener("visibilitychange", onVisibility);
+  return () => {
+    clearTimeout(timer);
+    document.removeEventListener("visibilitychange", onVisibility);
+  };
+}
+
+/** Stáhne novější balík, pokud je. Nasadí ho `startAutoUpdate`. */
 export async function checkForUpdate(): Promise<UpdateCheck> {
   if (!isNative()) return { kind: "disabled" };
   const url = getUpdateUrl();
@@ -292,7 +397,13 @@ export async function checkForUpdate(): Promise<UpdateCheck> {
     }
 
     const current = currentBundleVersion();
-    if (manifest.version === current || manifest.version === pendingBundleVersion()) {
+    if (
+      manifest.version === current ||
+      manifest.version === pendingBundleVersion() ||
+      manifest.version === read(BAD_KEY) ||
+      // Starší manifest, než co běží (APK novější než poslední push) - nestahovat.
+      isOlderBundle(manifest.version, current)
+    ) {
       return { kind: "up-to-date", version: current };
     }
 
@@ -321,7 +432,8 @@ export async function checkForUpdate(): Promise<UpdateCheck> {
         path: `${dir}/${file.path}`,
         data: file.content,
         directory: Directory.Data,
-        encoding: Encoding.UTF8,
+        // Bez `encoding` bere Capacitor obsah jako base64 a zapíše ho bajt po bajtu.
+        ...(file.encoding === "base64" ? {} : { encoding: Encoding.UTF8 }),
         recursive: true,
       });
     }
